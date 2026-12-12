@@ -20,7 +20,7 @@ from astrbot.core.utils.astrbot_path import (
 )
 
 from .alias_command_parser import parse_alias_command, song_title_candidates
-from .alias_manager import AliasError, AliasManager, alias_key
+from .alias_manager import AliasError, AliasManager, alias_key, strip_title_input
 from .ap50 import AP50Helper
 from .b50 import B50Helper
 from .constant_table_manager import ConstantTableManager
@@ -423,7 +423,11 @@ class MaiPlugin(Star):
                 )
                 continue
 
-            title = self._normalize_whitespace(title_node.get_text())
+            raw_title = title_node.get_text()
+            title = (
+                "\u3000" if strip_title_input(raw_title) == "\u3000"
+                else self._normalize_whitespace(raw_title)
+            )
             if not title:
                 logger.warning(
                     "Dropping score card for %s: title is empty after normalization. raw_title=%r card_html=%s",
@@ -956,9 +960,32 @@ MUNET munet MuNET""")
                 f"绘制失败了... 只能给你文字版了：\n{self.ap50_helper.render_summary(self, profile, entries)}"
             )
 
+    def _title_command_arguments(
+        self, event: AstrMessageEvent, command_names: tuple[str, ...], fallback: str
+    ) -> str:
+        """Recover U+3000 lost by AstrBot's whitespace-normalizing command filter.
+
+        Called only inside an already-routed command. Original Plain components
+        also survive whitespace trimming performed before command dispatch.
+        """
+        raw_messages = [
+            "".join(part.text for part in event.get_messages() if isinstance(part, Comp.Plain)),
+            event.get_message_str(),
+        ]
+        names = "|".join(re.escape(name) for name in command_names)
+        for raw in raw_messages:
+            if "\u3000" not in raw:
+                continue
+            match = re.search(
+                rf"(?:^|\s)\S*mai\s+(?:{names})(?=\s|$)(.*)", raw, re.DOTALL
+            )
+            if match and "\u3000" in match[1]:
+                return strip_title_input(match[1])
+        return fallback
+
     async def _resolve_alias_target(self, requested_title: str) -> str:
         """Only accept an actual song title, not another alias or a fuzzy match."""
-        if not requested_title.strip():
+        if requested_title != "\u3000" and not requested_title.strip():
             raise AliasError("请输入目标曲名。")
         async with aiohttp.ClientSession() as session:
             await self._ensure_constant_table_loaded(session)
@@ -988,6 +1015,7 @@ MUNET munet MuNET""")
     ):
         """Instance-local alias submission and administration."""
         try:
+            arguments = self._title_command_arguments(event, ("alias", "别名"), arguments)
             action, alias, title = parse_alias_command(arguments)
         except ValueError as exc:
             yield event.plain_result(f"别名参数格式错误：{exc}")
@@ -1092,7 +1120,8 @@ MUNET munet MuNET""")
     @mai.command("search", alias={"搜索"})
     async def mai_search(self, event: AstrMessageEvent, keyword: str = ""):
         """搜索maimai歌曲定数"""
-        if not keyword or keyword.strip() == "":
+        keyword = self._title_command_arguments(event, ("search", "搜索"), keyword)
+        if not keyword or (keyword != "\u3000" and keyword.strip() == ""):
             yield event.plain_result(
                 "请输入搜索关键词，例如: /mai search SUPER AMBULANCE"
             )
@@ -1104,7 +1133,7 @@ MUNET munet MuNET""")
 
                 # Prioritize exact song titles and aliases, including special-character
                 # compatibility mappings (e.g. RONDO -> RONDØ).
-                keyword = keyword.strip()
+                keyword = strip_title_input(keyword)
                 matching_entries = self.constant_table_manager.find_by_title(keyword)
 
                 if not matching_entries:

@@ -27,6 +27,16 @@ def alias_key(text: str) -> str:
     return normalize_title(text).casefold()
 
 
+def song_title_key(text: str) -> str:
+    """Normalize official titles while preserving the literal U+3000 song."""
+    return text if text == "\u3000" else normalize_title(text)
+
+
+def strip_title_input(text: str) -> str:
+    """Trim input whitespace without consuming the U+3000 song title."""
+    return re.sub(r"^[^\S\u3000]+|[^\S\u3000]+$", "", text)
+
+
 class AliasManager:
     """Read once; use an O(1) in-memory index for lookups and atomic JSON writes."""
 
@@ -107,7 +117,9 @@ class AliasManager:
             raise AliasError("别名长度必须在 1–64 字符之间。")
         if not alias_key(alias):
             raise AliasError("别名规范化后不能为空。")
-        if not isinstance(title, str) or not 1 <= len(title.strip()) <= 300:
+        if not isinstance(title, str) or (
+            title != "\u3000" and not 1 <= len(title.strip()) <= 300
+        ):
             raise AliasError("目标曲名长度必须在 1–300 字符之间。")
 
     def get_title(self, alias: str) -> str | None:

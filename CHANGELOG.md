@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.2 (2026-12-12)
+
+### 修复 / Fixes
+
+- 支持正式曲名为单个 U+3000（全形空格）的歌曲：别名验证、JSON 持久化、歌曲查询与审核保留原始曲名；纯空白别名仍不允许。
+- 修复成绩页解析将该曲名清空并丢弃成绩的问题，保留成绩及后续定数匹配；B50/AP50 绘图与曲名展示保持原状。
+- 针对 AstrBot v4.28.0 指令解析会压缩空白的问题，在已路由的指令内从原始文本恢复含 U+3000 的参数，兼容 `alias`/`别名`、`search`/`搜索`。
+- 其他歌曲的正式曲名大小写匹配规则与别名规范化规则保持不变。
+- 新增 U+3000 回归测试，覆盖新增、申请、审核、重载、查询、权限检查、成绩解析与定数匹配。Python 3.12.3 下 28 项测试通过；AstrBot v4.28.0 实际 INT 别名查询成功，B50/AP50 实际成绩尚未端到端验证。
+- 新增版本 tag 发布流程，通过测试并核对版本后从更新日志创建 GitHub Release。
+- 不包含实例别名 JSON，不覆盖或自动迁移已有别名库。
+- Preserve the literal U+3000 song title through alias persistence, command parsing, searches, moderation and score matching without changing rendering or existing title case sensitivity.
+
 ## 1.3.1 (2026-09-19)
 
 ### 修复与功能 / Fixes and features

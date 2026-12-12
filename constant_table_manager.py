@@ -5,7 +5,7 @@ import aiohttp
 
 from astrbot.api import logger
 
-from .alias_manager import AliasManager, normalize_title
+from .alias_manager import AliasManager, song_title_key
 
 MUSIC_EX_URL = (
     "https://raw.githubusercontent.com/zvuc/otoge-db/master/maimai/data/music-ex.json"
@@ -139,7 +139,7 @@ class ConstantTableManager:
         return list(self._normalized_title_index.get(normalized, []))
 
     def _normalize_title(self, text: str) -> str:
-        return normalize_title(text)
+        return song_title_key(text)
 
     def _extract_entry(self, raw_entry: dict) -> dict[str, str]:
         entry: dict[str, str] = {}
